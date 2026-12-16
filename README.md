@@ -35,18 +35,40 @@ No necesitas clonar el repositorio ni compilar nada. Puedes descargar el instala
 
 ---
 
-## 🛠️ Instalación y Configuración
+## 🛠️ Cómo instalar en Android (Paso a paso)
 
-1. **Descarga el APK:** Toca el enlace de descarga directa superior desde tu móvil.
-2. **Instala la app:** Abre el archivo descargado. Si Android lo solicita, permite la instalación desde fuentes desconocidas para tu navegador o gestor de archivos.
-3. **Configura Moto Gestos:**
-   - Activa el interruptor **"Servicio de gestos activo"**.
-   - Ajusta la **Sensibilidad** de la linterna (si se activa sola al caminar o guardar el teléfono, muévela hacia **Firme** o usa el perfil **Firme**, y activa **Protección de bolsillo**).
-   - Opcionalmente activa **Cámara rápida** y ajusta su sensibilidad de giro.
-4. **Concede los permisos recomendados** (desde la sección inferior de la app, donde verás su estado `"Listo"` / `"Activar"`):
-   - **Batería sin restricciones:** Indispensable para evitar que Android cierre el servicio en segundo plano.
-   - **Mostrar sobre otras apps:** Necesario para lanzar la cámara desde el gesto de giro sobre la pantalla de bloqueo u otras apps.
-   - **Notificaciones (Android 13+):** Requerido para mantener el servicio en primer plano.
+> **Requisitos:** Android **8.0 (Oreo)** o superior y acelerómetro (giroscopio opcional para el gesto de cámara).
+
+### 1. Descarga el archivo APK
+Desde el navegador de tu teléfono Android (Chrome, Firefox, Brave, etc.), toca aquí:
+- 👉 **[Descargar MotoGestos.apk](https://raw.githubusercontent.com/LeandroCarlino/motogestos/main/MotoGestos.apk)**
+
+*(Si el navegador muestra un aviso de que el archivo puede ser dañino, es normal con cualquier archivo `.apk` descargado fuera de Google Play; toca **"Descargar de todos modos"**).*
+
+### 2. Permite la instalación de apps desconocidas
+1. Abre el archivo `MotoGestos.apk` desde la notificación de descarga o desde tu app de **Archivos / Descargas**.
+2. Si es la primera vez que instalas un APK desde ese navegador o gestor de archivos, Android te pedirá permiso:
+   - Toca **Configuración** (o **Ajustes**).
+   - Activa la opción **"Confiar en esta fuente"** / **"Permitir desde esta fuente"**.
+   - Vuelve atrás y toca **Instalar**.
+3. Si aparece un aviso de **Google Play Protect** ("No se reconoce al desarrollador de esta app"), toca **"Más detalles"** → **"Instalar de todos modos"**.
+
+> 💡 **¿Actualizando desde una versión anterior?**  
+> Si ya tenías instalada una versión previa y Android muestra *"No se instaló la app"* o conflicto de paquete, desinstala primero la versión anterior e instala el nuevo `MotoGestos.apk`.
+
+### 3. Configuración inicial dentro de la app
+1. Abre **Moto Gestos** y acepta el permiso de **Notificaciones** (en Android 13+).
+2. Activa el interruptor principal **"Servicio de gestos activo"**.
+3. Ajusta la **Sensibilidad** de la linterna con el deslizador o los perfiles (**Firme** / **Normal** / **Suave**) y pruébalo con el **medidor en vivo** antes de cerrar la app.
+   - Si se activa sin querer al caminar o guardarlo, elige **Firme** y activa **Protección de bolsillo**.
+4. *(Opcional)* Activa **Cámara rápida** y regula su sensibilidad de giro.
+5. En la sección **Permisos recomendados** al final de la pantalla, asegúrate de dejar en **`Listo`**:
+   - **Batería sin restricciones:** Evita que Android cierre los gestos cuando la pantalla está apagada.
+   - **Mostrar sobre otras apps:** Necesario únicamente si usas el gesto de **Cámara rápida**.
+   - **Notificaciones (Android 13+):** Mantiene activo el servicio en segundo plano.
+
+> 🔋 **Nota para Xiaomi (MIUI/HyperOS), Samsung, Oppo o Huawei:**  
+> Además de marcar *Batería sin restricciones*, si notas que los gestos dejan de responder tras varias horas, revisa en *Ajustes → Aplicaciones → Moto Gestos* que tenga habilitado el **Inicio automático** y el ahorro de batería en **Sin restricciones**.
 
 ---
 
