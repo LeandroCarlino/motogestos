@@ -1,44 +1,97 @@
 package com.moto.gestos
 
-import android.app.*
-import android.content.*
-import android.hardware.*
-import android.hardware.camera2.*
-import android.os.*
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.MediaStore
 import android.provider.Settings
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 class GestureService : Service(), SensorEventListener {
-    // Ajustes de sensibilidad
-    private val CHOP_THRESHOLD = 17f   // m/s² (sube si se activa solo, baja si cuesta)
-    private val TWIST_THRESHOLD = 6f   // rad/s
-
     private lateinit var sm: SensorManager
     private lateinit var cm: CameraManager
+    private lateinit var nm: NotificationManager
+    private lateinit var prefs: SharedPreferences
+
     private var camId: String? = null
     private var torchOn = false
     private var wl: PowerManager.WakeLock? = null
 
-    private val g = FloatArray(3)
-    private var lastSpike = 0L; private var spikes = 0; private var lastTrigger = 0L
-    private var lastSign = 0; private var lastFlip = 0L; private var flips = 0
+    private val chopDetector = ChopDetector()
+    private var chopThreshold = Prefs.CHOP_DEFAULT
+    private var twistThreshold = Prefs.TWIST_DEFAULT
+    private var camEnabled = false
+    private var pocketEnabled = false
+    private var vibrateEnabled = true
+
+    private var proximityNear = false
+    private var gyroRegistered = false
+    private var proxRegistered = false
+
+    private var lastSign = 0
+    private var lastFlip = 0L
+    private var flips = 0
+    private var lastTwistTrigger = 0L
 
     private val torchCb = object : CameraManager.TorchCallback() {
-        override fun onTorchModeChanged(id: String, enabled: Boolean) { if (id == camId) torchOn = enabled }
+        override fun onTorchModeChanged(id: String, enabled: Boolean) {
+            if (id == camId) torchOn = enabled
+        }
+    }
+
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            Prefs.KEY_CHOP_THRESHOLD -> chopThreshold = Prefs.getChopThreshold(this)
+            Prefs.KEY_TWIST_THRESHOLD -> twistThreshold = Prefs.getTwistThreshold(this)
+            Prefs.KEY_VIBRATE -> vibrateEnabled = Prefs.isVibrateEnabled(this)
+            Prefs.KEY_CAM -> {
+                camEnabled = Prefs.isCameraEnabled(this)
+                updateGyroListener()
+                nm.notify(NOTIF_ID, buildNotification())
+            }
+            Prefs.KEY_POCKET -> {
+                pocketEnabled = Prefs.isPocketGuardEnabled(this)
+                updateProximityListener()
+            }
+        }
     }
 
     override fun onCreate() {
         super.onCreate()
-        val ch = "g"
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(ch, "Gestos", NotificationManager.IMPORTANCE_MIN))
-        val n = Notification.Builder(this, ch).setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("Moto Gestos activo").setOngoing(true).build()
-        if (Build.VERSION.SDK_INT >= 34)
-            startForeground(1, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(1, n)
+        prefs = Prefs.prefs(this)
+        chopThreshold = Prefs.getChopThreshold(this)
+        twistThreshold = Prefs.getTwistThreshold(this)
+        camEnabled = Prefs.isCameraEnabled(this)
+        pocketEnabled = Prefs.isPocketGuardEnabled(this)
+        vibrateEnabled = Prefs.isVibrateEnabled(this)
+
+        nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Gestos", NotificationManager.IMPORTANCE_MIN)
+        )
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, notification)
+        }
 
         cm = getSystemService(CameraManager::class.java)
         camId = cm.cameraIdList.firstOrNull {
@@ -48,35 +101,98 @@ class GestureService : Service(), SensorEventListener {
         }
         cm.registerTorchCallback(torchCb, null)
 
-        // Mantiene la CPU despierta para leer el sensor con la pantalla apagada
+        // Keeps CPU awake so accelerometer/gyroscope remain responsive with screen off.
         wl = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "motogestos:sensor").apply { acquire() }
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "motogestos:sensor")
+            .apply { acquire() }
 
         sm = getSystemService(SensorManager::class.java)
-        sm.registerListener(this, sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_GAME)
-        if (getSharedPreferences("p", MODE_PRIVATE).getBoolean("cam", false))
-            sm.registerListener(this, sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE), SensorManager.SENSOR_DELAY_GAME)
+        sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
+            sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+        }
+        updateGyroListener()
+        updateProximityListener()
+        prefs.registerOnSharedPreferenceChangeListener(prefListener)
+    }
+
+    private fun buildNotification(): Notification {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val subtitle = if (camEnabled) {
+            "Linterna y cámara activos"
+        } else {
+            "Doble agitación: linterna"
+        }
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notif_gesture)
+            .setContentTitle("Moto Gestos activo")
+            .setContentText(subtitle)
+            .setContentIntent(openIntent)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun updateGyroListener() {
+        val gyro = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE) ?: return
+        if (camEnabled && !gyroRegistered) {
+            sm.registerListener(this, gyro, SensorManager.SENSOR_DELAY_GAME)
+            gyroRegistered = true
+        } else if (!camEnabled && gyroRegistered) {
+            sm.unregisterListener(this, gyro)
+            gyroRegistered = false
+            flips = 0
+            lastSign = 0
+        }
+    }
+
+    private fun updateProximityListener() {
+        val prox = sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+        if (pocketEnabled && prox != null && !proxRegistered) {
+            sm.registerListener(this, prox, SensorManager.SENSOR_DELAY_NORMAL)
+            proxRegistered = true
+        } else if ((!pocketEnabled || prox == null) && proxRegistered) {
+            if (prox != null) sm.unregisterListener(this, prox)
+            proxRegistered = false
+            proximityNear = false
+        }
+        if (!pocketEnabled) {
+            proximityNear = false
+        }
     }
 
     override fun onSensorChanged(e: SensorEvent) {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastTrigger < 1500) return
-        if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) {
-            for (k in 0..2) g[k] = 0.9f * g[k] + 0.1f * e.values[k]
-            val x = e.values[0] - g[0]; val y = e.values[1] - g[1]; val z = e.values[2] - g[2]
-            if (sqrt(x * x + y * y + z * z) > CHOP_THRESHOLD && now - lastSpike > 120) {
-                if (spikes == 1 && now - lastSpike < 700) { spikes = 0; lastTrigger = now; toggleTorch() }
-                else spikes = 1
-                lastSpike = now
+        when (e.sensor.type) {
+            Sensor.TYPE_PROXIMITY -> {
+                proximityNear = e.values[0] < minOf(e.sensor.maximumRange, 5f)
             }
-        } else { // giroscopio: giro de muñeca sobre el eje largo del cel
-            val w = e.values[1]
-            if (abs(w) > TWIST_THRESHOLD) {
-                val s = if (w > 0) 1 else -1
-                if (s != lastSign) {
-                    flips = if (now - lastFlip < 500) flips + 1 else 1
-                    lastSign = s; lastFlip = now
-                    if (flips >= 4) { flips = 0; lastTrigger = now; openCamera() }
+            Sensor.TYPE_ACCELEROMETER -> {
+                val res = chopDetector.process(e.values, now, chopThreshold)
+                if (res.triggered && !(pocketEnabled && proximityNear)) {
+                    toggleTorch()
+                }
+            }
+            Sensor.TYPE_GYROSCOPE -> {
+                if (now - lastTwistTrigger < 1400L) return
+                val w = e.values[1]
+                if (abs(w) > twistThreshold) {
+                    val s = if (w > 0) 1 else -1
+                    if (s != lastSign) {
+                        flips = if (now - lastFlip < 500L) flips + 1 else 1
+                        lastSign = s
+                        lastFlip = now
+                        if (flips >= 4) {
+                            flips = 0
+                            lastTwistTrigger = now
+                            if (!(pocketEnabled && proximityNear)) {
+                                openCamera()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -84,18 +200,27 @@ class GestureService : Service(), SensorEventListener {
 
     private fun toggleTorch() {
         val id = camId ?: return
-        try { cm.setTorchMode(id, !torchOn); buzz() } catch (_: Exception) {}
+        try {
+            cm.setTorchMode(id, !torchOn)
+            buzz()
+        } catch (_: Exception) {
+        }
     }
 
     private fun openCamera() {
         if (!Settings.canDrawOverlays(this)) return
         buzz()
-        startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(
+            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 
     @Suppress("DEPRECATION")
     private fun buzz() {
-        (getSystemService(VIBRATOR_SERVICE) as Vibrator).vibrate(VibrationEffect.createOneShot(40, 255))
+        if (!vibrateEnabled) return
+        val v = getSystemService(VIBRATOR_SERVICE) as? Vibrator ?: return
+        v.vibrate(VibrationEffect.createOneShot(40, 255))
     }
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
@@ -103,9 +228,15 @@ class GestureService : Service(), SensorEventListener {
     override fun onStartCommand(i: Intent?, f: Int, s: Int) = START_STICKY
 
     override fun onDestroy() {
+        prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
         sm.unregisterListener(this)
         cm.unregisterTorchCallback(torchCb)
         wl?.takeIf { it.isHeld }?.release()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "g"
+        private const val NOTIF_ID = 1
     }
 }

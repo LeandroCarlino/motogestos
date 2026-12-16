@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Warm amber beam -->
+    <path
+        android:fillColor="#44FFB300"
+        android:pathData="M58,41 L75,31 L77,50 L67,51 Z" />
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M58,41 L69,36 L70,48 L65,50 Z" />
+    <!-- Flashlight body -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M34,67 L49,52 L56,59 L41,74 Q37,77 34,74 Q31,71 34,67 Z" />
+    <!-- Flashlight head -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M48,50 L57,41 L67,51 L58,60 Z" />
+    <!-- Power dot -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M44,62 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <!-- Motion wave arcs -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFB300"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M33,53 Q33,40 46,38" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFB300"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M68,62 Q67,74 54,76" />
+</vector>
