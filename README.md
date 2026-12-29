@@ -9,7 +9,7 @@
 
 No necesitas clonar el repositorio ni compilar nada. Puedes descargar el instalador directamente:
 
-- 👉 **[Descargar MotoGestos.apk (Directo desde el Repositorio)](https://raw.githubusercontent.com/LeandroCarlino/motogestos/main/MotoGestos.apk)**
+- 👉 **[Descargar MotoGestos.apk (Última versión en GitHub Releases)](https://github.com/LeandroCarlino/motogestos/releases/latest/download/MotoGestos.apk)**
 - 📦 **[Ver Versiones en GitHub Releases](https://github.com/LeandroCarlino/motogestos/releases)**
 
 *(Ultra liviano, construido 100% en Kotlin nativo sin dependencias externas).*
@@ -41,7 +41,7 @@ No necesitas clonar el repositorio ni compilar nada. Puedes descargar el instala
 
 ### 1. Descarga el archivo APK
 Desde el navegador de tu teléfono Android (Chrome, Firefox, Brave, etc.), toca aquí:
-- 👉 **[Descargar MotoGestos.apk](https://raw.githubusercontent.com/LeandroCarlino/motogestos/main/MotoGestos.apk)**
+- 👉 **[Descargar MotoGestos.apk](https://github.com/LeandroCarlino/motogestos/releases/latest/download/MotoGestos.apk)**
 
 *(Si el navegador muestra un aviso de que el archivo puede ser dañino, es normal con cualquier archivo `.apk` descargado fuera de Google Play; toca **"Descargar de todos modos"**).*
 
